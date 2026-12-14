@@ -4,6 +4,7 @@ const SERVIDOR = 'https://script.google.com/macros/s/AKfycbx_rtkCck8LqgkXvkvvI72
 const FOTOS = 'https://beesforcealgotasking.blob.core.windows.net/prod-force-files-ar/';
 const POR_PAGINA = 24, VERDE = 0.85, AMARILLO = 0.70; // mismo semáforo que Trade Emcala
 const ESTADOS = ['Válida', 'Inválida', 'Justificada', 'Visita inválida', 'Sin realizar'];
+const VERSION = '3'; // cambiarla en cada publicación, acá y en index.html: evita que el navegador use archivos viejos
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const normal = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
@@ -427,7 +428,7 @@ $('menu').onclick = (e) => { const a = e.target.dataset.menu; if (!a) return; ab
 $('mes').onchange = async (e) => { mes = e.target.value; $('q').value = ''; $('espera').hidden = false; $('app').hidden = true; try { await abrirMes(); } catch (x) { if (!x.message) return; avisar(x.message); } $('espera').hidden = true; $('app').hidden = false; pintar(); };
 async function salir() { await enviarMarcas(); pedir('salir').catch(() => {}); local.set('sesion', null); await copia.borrar(); yo = null; filas = visibles = det.filas = []; mes = ''; vista = 'fotos'; $('q').value = ''; ['galeria', 'ranking', 'd-lista', 'v-datos', 'selectores', 'g-cuerpo', 'l-tablas'].forEach((i) => { $(i).innerHTML = ''; }); mostrarIngreso(); }
 function dialogo(titulo, html) { $('g-titulo').textContent = titulo; $('g-cuerpo').innerHTML = html; if (!$('dialogo').open) $('dialogo').showModal(); return $('g-cuerpo'); }
-const traer = (archivo) => new Promise((ok, mal) => { const s = document.createElement('script'); s.src = archivo; s.onload = ok; s.onerror = () => mal(new Error('No se pudo abrir esa parte de la app. Revisá la conexión.')); document.head.append(s); });
+const traer = (archivo) => new Promise((ok, mal) => { const s = document.createElement('script'); s.src = archivo + '?v=' + VERSION; s.onload = ok; s.onerror = () => mal(new Error('No se pudo abrir esa parte de la app. Revisá la conexión.')); document.head.append(s); });
 
 function dialogoCargar() {
   const m = meses[mes];
@@ -474,7 +475,7 @@ async function cargar(archivos) {
       di('Calculando la Liga de ' + nombreMes(k) + '…'); mes = k; await abrirMes(); clientes ||= (await pedir('maestro')).clientes;
       await guardar('subirLiga', { mes: k, parte: 'bv', corte: meses[k].hasta, d: Lectura.liga(filas, (await pedir('pi', { mes: k })).pi, clientes, yo.reglas) }, 'la Liga');
     }
-    mes = elegido; await entrar(yo); di(hecho.length ? 'Listo. ' + hecho.join(' ') : 'No se cambió nada.');
+    mes = elegido; await entrar(yo); dialogoCargar(); di(hecho.length ? 'Listo. ' + hecho.join(' ') : 'No se cambió nada.');
   } catch (x) { if (x.message) di(x.message, true); }
 }
 async function dialogoUsuarios() {
