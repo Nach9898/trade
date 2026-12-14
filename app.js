@@ -1,4 +1,4 @@
-// Trade Emcala: visor de fotos de Bees Vision e indicadores.
+// Trade Emcala: visor de fotos de Bees Vision, indicadores y Liga de Ejecución.
 'use strict';
 const SERVIDOR = 'https://script.google.com/macros/s/AKfycbx_rtkCck8LqgkXvkvvI72F92vMj9XzhvY68PQvnj9-U-HWa7ADVvI_xf_IDurJeinDGA/exec'; // dirección del servidor (Google Apps Script)
 const FOTOS = 'https://beesforcealgotasking.blob.core.windows.net/prod-force-files-ar/';
@@ -92,6 +92,7 @@ async function entrar(r) {
   $('mes').value = mes;
   await abrirMes();
   $('espera').hidden = true; $('app').hidden = false;
+  if (r.rol !== 'admin') canal = CANALES.find((c) => Object.keys((meses[mes]?.liga?.[c === 'on' ? 'on' : 'bv']?.d || {})[c] || {}).length) || 'kt'; // abre en el canal de su mesa
   pintar();
 }
 
@@ -193,7 +194,8 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { cerrarLi
 // ---------- Pantallas ----------
 function pintar() {
   document.querySelectorAll('[data-vista]').forEach((b) => { b.dataset.vista === vista ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
-  $('v-fotos').hidden = vista !== 'fotos'; $('v-indicadores').hidden = vista !== 'indicadores';
+  ['fotos', 'indicadores', 'liga'].forEach((v) => { $('v-' + v).hidden = vista !== v; }); $('filtros').hidden = vista === 'liga';
+  if (vista === 'liga') return pintarLiga();
   pintarFiltros();
   visibles = filtrar();
   vista === 'fotos' ? pintarFotos() : pintarRanking();
@@ -340,6 +342,43 @@ function masDetalle() {
 $('d-lista').onclick = (e) => { if (e.target.closest('.mas')) masDetalle(); };
 $('detalle').onclose = () => { $('d-lista').querySelectorAll('img').forEach((i) => i.removeAttribute('src')); };
 
+// ---------- Liga de Ejecución ----------
+// Puntos = suma de (validadas ÷ enviadas × lo que vale cada variable). Una variable sin tareas suma 0. Semáforo de Trade Emcala: 80 y 60.
+const CANALES = ['kt', 'pm', 'bv', 'on'];
+let canal = 'kt';
+const puntos = (v) => v.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const semLiga = (v) => Math.round(v) >= 80 ? 'verde' : Math.round(v) >= 60 ? 'amarillo' : 'rojo';
+const parteLiga = () => (meses[mes]?.liga || {})[canal === 'on' ? 'on' : 'bv'];
+function ligaDe(nombre, mesa, listas) {
+  const R = yo.reglas[canal].v, v = R.map((r, i) => listas.reduce((s, l) => [s[0] + l[i][0], s[1] + l[i][1]], [0, 0]));
+  return { nombre, mesa, v, p: R.reduce((s, r, i) => s + (v[i][0] ? v[i][1] / v[i][0] * r[1] : 0), 0) };
+}
+function tablasLiga() {
+  const D = parteLiga()?.d[canal] || {}, orden = (a, b) => b.p - a.p || a.nombre.localeCompare(b.nombre, 'es');
+  const mesas = Object.keys(D).filter(Boolean).map((m) => ligaDe(m, '', Object.values(D[m]))).sort(orden);
+  if (yo.rol === 'admin' && mesas.length) mesas.unshift(ligaDe('Emcala', '', Object.values(D).flatMap(Object.values)));
+  const proms = Object.keys(D).filter(Boolean).flatMap((m) => Object.keys(D[m]).map((p) => ligaDe(p, m, [D[m][p]]))).sort(orden);
+  return { mesas, proms };
+}
+function pintarLiga() {
+  const L = parteLiga(), { mesas, proms } = tablasLiga();
+  $('canales').innerHTML = CANALES.map((c) => `<button type="button" data-canal="${c}" aria-pressed="${c === canal}">${esc(yo.reglas[c].t)}</button>`).join('');
+  $('l-corte').innerHTML = `<b>Liga ${esc(yo.reglas[canal].t)}</b>` + (L ? '<br>Datos al ' + corta(L.corte) : '');
+  $('l-captura').hidden = !mesas.length;
+  const falta = canal === 'on' ? 'la plana de BEES Force' : 'la PI del Programa de Mercado';
+  const tabla = (t, l) => `<div class="desliza"><table><thead><tr><th scope="col">${t}</th><th scope="col">Puntos</th></tr></thead><tbody>${l.map((a) => `<tr class="${a.nombre === 'Emcala' ? 'total' : ''}"><th scope="row">${esc(a.nombre)}${a.mesa && yo.rol === 'admin' ? `<small>${esc(a.mesa)}</small>` : ''}</th><td><button type="button" data-liga="${esc(a.nombre)}" data-mesa="${esc(a.mesa)}" class="${semLiga(a.p)}" aria-label="${esc(a.nombre)}: ${puntos(a.p)} puntos. Ver por variable">${puntos(a.p)}</button></td></tr>`).join('')}</tbody></table></div>`;
+  $('l-tablas').innerHTML = mesas.length ? tabla('Mesa', mesas) + tabla('Promotor', proms)
+    : `<p class="vacio">${!L && meses[mes] && yo.rol === 'admin' ? `Falta cargar ${falta} de ${esc(nombreMes(mes))}. Tocá tu nombre, arriba a la derecha, y después «Cargar datos».` : 'Todavía no hay resultados de este canal.'}</p>`;
+  $('l-nota').textContent = mesas.length ? 'Tocá un puntaje para ver de qué variables sale. Las variables sin tareas suman 0.' : '';
+}
+$('canales').onclick = (e) => { const b = e.target.closest('[data-canal]'); if (b) { canal = b.dataset.canal; pintarLiga(); $('canales').querySelector(`[data-canal="${canal}"]`).focus(); } };
+$('l-tablas').onclick = (e) => {
+  const b = e.target.closest('[data-liga]'); if (!b) return;
+  const T = tablasLiga(), a = (b.dataset.mesa ? T.proms : T.mesas).find((x) => x.nombre === b.dataset.liga && x.mesa === b.dataset.mesa), R = yo.reglas[canal].v;
+  dialogo(a.nombre, `<p>Liga ${esc(yo.reglas[canal].t)}: <b class="${semLiga(a.p)}">${puntos(a.p)} puntos</b></p><div class="desliza"><table class="l-detalle"><thead><tr><th scope="col">Variable</th><th scope="col">Validadas</th><th scope="col">Puntos</th></tr></thead><tbody>${R.map((r, i) => {
+    const [n, v] = a.v[i]; return `<tr><th scope="row">${esc(r[0])}<small>vale ${r[1]}</small></th>` + (n ? `<td>${v.toLocaleString('es-AR')} de ${num(n)}</td><td class="${semLiga(v / n * 100)}"><b>${puntos(v / n * r[1])}</b></td>` : '<td class="cero">Sin tareas</td><td class="cero">0</td>') + '</tr>'; }).join('')}</tbody></table></div>${canal === 'pm' ? '<p class="nota">En los adheridos se cuentan clientes de la PI: 1 si está negociado y cumplió todo, y medio si cumplió una parte.</p>' : ''}`);
+};
+
 // ---------- Capturas ----------
 function dibujar(titulo, subs, cols, datos) { // cols: [título, ancho, izquierda]; datos: [[texto, color, negrita]]
   const E = 2, M = 24, c = document.createElement('canvas'), g = c.getContext('2d'), W = cols.reduce((s, x) => s + x[1], 0) + M * 2, letra = (b, t) => { g.font = (b ? '600 ' : '') + t + 'px "Segoe UI",Roboto,Arial,sans-serif'; };
@@ -370,6 +409,11 @@ function lienzoDetalle() {
   return dibujar(det.titulo, [det.sub, textoFiltros()], [['Fecha', 70, true], ...(todos ? [['Promotor', 170, true]] : []), ['Cliente', 230, true], ['Domicilio', 200, true], ['Tarea', 420, true], ...(mot ? [['Motivo', 200, true]] : []), ...(det.e === '' ? [['Estado', 130, true]] : [])],
     det.filas.map((x) => [[corta(x.f)], ...(todos ? [[x.prom]] : []), [cliente(x), '', true], [x.dom], [x.det], ...(mot ? [[x.mot]] : []), ...(det.e === '' ? [[ESTADOS[x.e]]] : [])]));
 }
+function lienzoLiga() {
+  const { mesas, proms } = tablasLiga(), f = (a) => [[a.nombre, '', true], [a.mesa], [puntos(a.p), COLOR[semLiga(a.p)], true]];
+  return dibujar('Liga ' + yo.reglas[canal].t, ['Datos al ' + corta(parteLiga().corte) + ' · ' + nombreMes(mes)], [['Mesa y promotor', 260, true], ['Supervisor', 220, true], ['Puntos', 90]], [...mesas.map((a) => { const x = f(a); x[1] = [a.nombre === 'Emcala' ? '' : 'Total de la mesa']; return x; }), ...proms.map(f)]);
+}
+$('l-captura').onclick = () => copiar(lienzoLiga(), 'Liga ' + yo.reglas[canal].t + ' ' + parteLiga().corte);
 $('captura').onclick = () => { if (visibles.length) copiar(lienzoRanking(), 'Ranking de promotores ' + meses[mes].hasta); else avisito('No hay tareas con estos filtros.'); };
 $('d-captura').onclick = () => { if (det.filas.length > 100) avisito('Son ' + num(det.filas.length) + ' tareas y no entran en una imagen. Filtrá hasta dejar 100 o menos.'); else copiar(lienzoDetalle(), det.titulo.replace(/[^\p{L}\d ]+/gu, '')); };
 
@@ -381,12 +425,13 @@ function abrirMenu(si) { $('menu').hidden = !si; $('menu-boton').setAttribute('a
 $('menu-boton').onclick = () => abrirMenu($('menu').hidden);
 $('menu').onclick = (e) => { const a = e.target.dataset.menu; if (!a) return; abrirMenu(false); ({ cargar: dialogoCargar, usuarios: dialogoUsuarios, salir })[a](); };
 $('mes').onchange = async (e) => { mes = e.target.value; $('q').value = ''; $('espera').hidden = false; $('app').hidden = true; try { await abrirMes(); } catch (x) { if (!x.message) return; avisar(x.message); } $('espera').hidden = true; $('app').hidden = false; pintar(); };
-async function salir() { await enviarMarcas(); pedir('salir').catch(() => {}); local.set('sesion', null); await copia.borrar(); yo = null; filas = visibles = det.filas = []; mes = ''; vista = 'fotos'; $('q').value = ''; ['galeria', 'ranking', 'd-lista', 'v-datos', 'selectores', 'g-cuerpo'].forEach((i) => { $(i).innerHTML = ''; }); mostrarIngreso(); }
+async function salir() { await enviarMarcas(); pedir('salir').catch(() => {}); local.set('sesion', null); await copia.borrar(); yo = null; filas = visibles = det.filas = []; mes = ''; vista = 'fotos'; $('q').value = ''; ['galeria', 'ranking', 'd-lista', 'v-datos', 'selectores', 'g-cuerpo', 'l-tablas'].forEach((i) => { $(i).innerHTML = ''; }); mostrarIngreso(); }
 function dialogo(titulo, html) { $('g-titulo').textContent = titulo; $('g-cuerpo').innerHTML = html; if (!$('dialogo').open) $('dialogo').showModal(); return $('g-cuerpo'); }
 const traer = (archivo) => new Promise((ok, mal) => { const s = document.createElement('script'); s.src = archivo; s.onload = ok; s.onerror = () => mal(new Error('No se pudo abrir esa parte de la app. Revisá la conexión.')); document.head.append(s); });
 
 function dialogoCargar() {
-  const c = dialogo('Cargar datos', `<p>Elegí la base de Bees Vision. Reemplaza a la del mismo mes y la ven todos al volver a entrar.</p><p>También podés cargar acá el maestro de clientes. ${yo.maestro ? 'El que está tiene ' + num(yo.maestro.n) + ' clientes (' + esc(larga(yo.maestro.fecha)) + ').' : 'Todavía no hay ninguno: cargalo primero.'}</p><label class="soltar">Elegir archivos o arrastrarlos acá<input type="file" accept=".xlsx" multiple></label><p id="c-estado" role="status"></p>`);
+  const m = meses[mes];
+  const c = dialogo('Cargar datos', `<p>Elegí uno o varios archivos. La app los reconoce sola y reemplaza a los que estaban.</p><dl class="archivos">${[['Base de Bees Vision', m && 'al ' + corta(m.hasta), 'Fotos, indicadores y Liga'], ['PI del Programa de Mercado', m?.pi && num(m.pi.n) + ' clientes', mes ? 'Liga. Se guarda para ' + nombreMes(mes) : 'Liga. Cargá antes la base'], ['Plana de BEES Force (.csv)', m?.liga?.on && 'al ' + corta(m.liga.on.corte), 'Liga ON REG'], ['Maestro de clientes', yo.maestro && 'del ' + corta(yo.maestro.fecha), 'Nombres y domicilios']].map(([t, v, p]) => `<div><dt>${t}<small>${esc(p)}</small></dt><dd class="${v ? '' : 'falta'}">${esc(v || 'Falta')}</dd></div>`).join('')}</dl><label class="soltar">Elegir archivos o arrastrarlos acá<input type="file" accept=".xlsx,.csv" multiple></label><p id="c-estado" role="status"></p>`);
   const z = c.querySelector('.soltar'), i = c.querySelector('input');
   i.onchange = () => cargar([...i.files]);
   z.ondragover = (e) => { e.preventDefault(); z.classList.add('encima'); }; z.ondragleave = () => z.classList.remove('encima');
@@ -397,25 +442,39 @@ async function cargar(archivos) {
   try {
     if (typeof Lectura === 'undefined') await traer('lectura.js');
     di('Leyendo…'); const l = []; for (const a of archivos) l.push([a, await Lectura.reconocer(a)]);
-    l.sort((a, b) => (a[1].tipo === 'base') - (b[1].tipo === 'base')); // primero el maestro
-    const hecho = []; let clientes = null;
+    const turno = ['maestro', 'base', 'pi', 'plana']; l.sort((a, b) => turno.indexOf(a[1].tipo) - turno.indexOf(b[1].tipo));
+    const hecho = [], rehacer = new Set(); let clientes = null;
+    const dia = (a) => { const f = new Date(a.lastModified); return new Date(f - f.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+    const guardar = async (a, datos, que) => { const r = await pedir(a, datos); if (!r.ok) throw new Error('No se pudo guardar ' + que + '.'); yo = { ...yo, ...r }; meses = r.meses; };
     for (const [a, x] of l) {
       if (x.tipo === 'maestro') {
         di('Leyendo el maestro. Puede tardar unos segundos…'); const m = await Lectura.maestro(x); clientes = m.clientes; di('Guardando el maestro…');
-        const f = new Date(a.lastModified), r = await pedir('subirMaestro', { clientes: JSON.stringify(m.clientes), n: m.n, fecha: new Date(f - f.getTimezoneOffset() * 6e4).toISOString().slice(0, 10) });
-        if (!r.ok) throw new Error('No se pudo guardar el maestro.'); yo = { ...yo, ...r }; hecho.push('Maestro: ' + num(m.n) + ' clientes.');
+        await guardar('subirMaestro', { clientes: JSON.stringify(m.clientes), n: m.n, fecha: dia(a) }, 'el maestro'); hecho.push('Maestro: ' + num(m.n) + ' clientes.');
+      } else if (x.tipo === 'pi') {
+        if (!mes) throw new Error('Primero cargá la base de Bees Vision del mes.');
+        di('Leyendo la PI…'); const m = await Lectura.pi(x); await guardar('subirPi', { mes, pi: JSON.stringify(m.clientes), n: m.n, fecha: dia(a) }, 'la PI');
+        rehacer.add(mes); hecho.push(`PI de ${nombreMes(mes)}: ${num(m.n)} clientes.`);
+      } else if (x.tipo === 'plana') {
+        di('Leyendo la plana. Puede tardar unos segundos…'); const m = await Lectura.plana(x, yo.mesas, yo.reglas), ya = meses[m.mes]?.liga?.on;
+        if (!meses[m.mes]) throw new Error(`Primero cargá la base de Bees Vision de ${nombreMes(m.mes)}.`);
+        if (ya && ya.corte > m.corte && !confirm(`La plana que está cargada llega al ${corta(ya.corte)} y esta llega al ${corta(m.corte)}. ¿La reemplazo igual?`)) continue;
+        await guardar('subirLiga', { mes: m.mes, parte: 'on', corte: m.corte, d: m.d }, 'la plana'); hecho.push(`Plana de ${nombreMes(m.mes)}: ${num(m.n)} tareas de ON, al ${corta(m.corte)}.`);
       } else {
         clientes ||= (await pedir('maestro')).clientes;
         di('Leyendo la base…'); const ms = await Lectura.base(x, clientes, yo.mesas);
         for (const [k, M] of Object.entries(ms)) {
           const ya = meses[k]; if (ya && ya.hasta > M.hasta && !confirm(`La base de ${nombreMes(k)} que está cargada llega al ${corta(ya.hasta)} y esta llega al ${corta(M.hasta)}. ¿La reemplazo igual?`)) continue;
-          di('Guardando ' + nombreMes(k) + '…'); const r = await pedir('subir', { mes: k, desde: M.desde, hasta: M.hasta, filas: M.filas, paquetes: M.paquetes });
-          if (!r.ok) throw new Error('No se pudo guardar la base.'); yo = { ...yo, ...r }; meses = r.meses; mes = k;
+          di('Guardando ' + nombreMes(k) + '…'); await guardar('subir', { mes: k, desde: M.desde, hasta: M.hasta, filas: M.filas, paquetes: M.paquetes }, 'la base'); mes = k; rehacer.add(k);
           hecho.push(`${nombreMes(k)}: ${num(M.filas)} tareas, del ${corta(M.desde)} al ${corta(M.hasta)}.` + (M.sinMaestro.length ? ` ${num(M.sinMaestro.length)} clientes no están en el maestro y salen sin nombre ni domicilio.` : ''));
         }
       }
     }
-    await entrar(yo); di(hecho.length ? 'Listo. ' + hecho.join(' ') : 'No se cambió nada.');
+    const elegido = mes;
+    for (const k of rehacer) if (meses[k].pi) { // la Liga se calcula acá, con todas las mesas, y se guarda el resultado
+      di('Calculando la Liga de ' + nombreMes(k) + '…'); mes = k; await abrirMes(); clientes ||= (await pedir('maestro')).clientes;
+      await guardar('subirLiga', { mes: k, parte: 'bv', corte: meses[k].hasta, d: Lectura.liga(filas, (await pedir('pi', { mes: k })).pi, clientes, yo.reglas) }, 'la Liga');
+    }
+    mes = elegido; await entrar(yo); di(hecho.length ? 'Listo. ' + hecho.join(' ') : 'No se cambió nada.');
   } catch (x) { if (x.message) di(x.message, true); }
 }
 async function dialogoUsuarios() {

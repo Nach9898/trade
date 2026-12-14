@@ -34,7 +34,7 @@ nav button{min-height:54px;padding:4px 16px 0;border:0;border-bottom:4px solid t
 nav button[aria-current=page]{color:#fff;font-weight:600;border-color:#F2A900}
 .der{position:relative;display:flex;align-items:center;gap:14px;margin-left:auto}
 #corte{color:#C9D7E6;font-size:14px}
-#mes{height:36px}
+#mes{height:36px;color:var(--tinta)}
 #menu-boton{min-height:36px;padding:0 14px;border:1px solid #6E8AA8;border-radius:6px;background:none;color:#fff}
 #menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:190px;padding:6px;border-radius:8px;background:#fff;color:var(--tinta);box-shadow:0 6px 24px rgba(10,30,50,.28)}
 #menu button{display:block;width:100%;min-height:42px;padding:0 12px;border:0;border-radius:5px;background:none;text-align:left}
@@ -138,6 +138,18 @@ td.pct{padding:0 14px;font-size:17px;font-weight:700}
 .total th,.total td button{font-weight:700}
 .nota{margin-top:10px;color:var(--gris);font-size:14px}
 
+/* Liga */
+.l-tablas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:20px;align-items:start;max-width:980px}
+#v-liga .linea{max-width:980px}
+.l-tablas thead th,.l-detalle thead th{padding:12px 14px;color:var(--gris);font-size:14px;font-weight:600}
+.l-tablas td button{font-size:17px;font-weight:700}
+.l-tablas td button.verde,.verde{color:var(--ok)}.l-tablas td button.amarillo{color:var(--jus)}.l-tablas td button.rojo{color:var(--mal)}
+.l-tablas .vacio{font-size:16px}
+.g-cuerpo .desliza{margin-top:12px}
+.l-detalle th{white-space:normal}.l-detalle tbody th{padding:6px 14px;font-weight:400}.l-detalle tbody th small{padding:2px 0 0}.l-detalle td{padding:0 14px}
+.archivos{margin:12px 0 0}.archivos div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--linea)}
+.archivos dt{font-weight:600}.archivos dt small{display:block;font-weight:400;color:var(--gris);font-size:13px}.archivos dd{margin:0;color:var(--ok);font-weight:600;white-space:nowrap}.archivos .falta{color:var(--mal)}
+
 /* Detalle de un número */
 #detalle{width:min(1040px,100vw - 32px);height:min(900px,100dvh - 32px);border-radius:10px}
 #detalle[open]{display:flex;flex-direction:column}
@@ -154,7 +166,7 @@ td.pct{padding:0 14px;font-size:17px;font-weight:700}
 /* Cargar datos, usuarios, reclamo */
 #dialogo{width:min(560px,100vw - 24px);max-height:calc(100dvh - 24px);border-radius:10px}
 .g-cuerpo{padding:18px 22px 22px}.g-cuerpo p+p,.g-cuerpo p+label{margin-top:12px}
-.soltar{display:block;margin-top:14px;padding:26px 16px;border:2px dashed #8FA0B1;border-radius:8px;text-align:center;font-weight:600;color:var(--azul);cursor:pointer}
+.soltar{position:relative;overflow:hidden;display:block;margin-top:14px;padding:26px 16px;border:2px dashed #8FA0B1;border-radius:8px;text-align:center;font-weight:600;color:var(--azul);cursor:pointer}
 .soltar input{position:absolute;opacity:0;pointer-events:none}.soltar:focus-within,.soltar.encima{background:var(--azul2)}
 .campos{display:grid;grid-template-columns:1fr 1fr;gap:12px}.campos label{font-weight:600}.campos input,.campos select{display:block;width:100%;margin-top:4px;font-weight:400}
 .g-cuerpo .pri{margin-top:18px}
@@ -175,6 +187,7 @@ td.pct{padding:0 14px;font-size:17px;font-weight:700}
   .fechas,.quitar{grid-column:1/-1}.fechas input{flex:1;width:auto;min-width:0;height:44px}
   .lista{position:fixed;inset:auto 0 0!important;width:auto;max-width:none;border-radius:12px 12px 0 0;padding-bottom:env(safe-area-inset-bottom)}.lista ul{max-height:50dvh}
   .galeria{grid-template-columns:1fr}
+  .l-tablas{grid-template-columns:minmax(0,1fr)}.l-tablas tbody th,.l-detalle tbody th{max-width:none}
   #visor[open]{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
   .v-panel{max-height:52dvh}.v-cab{padding-top:6px}
   #detalle{width:100vw;height:100dvh;max-width:none;max-height:none;border-radius:0}

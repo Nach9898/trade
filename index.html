@@ -31,6 +31,7 @@
     <nav aria-label="Secciones">
       <button type="button" data-vista="fotos">Fotos</button>
       <button type="button" data-vista="indicadores">Indicadores</button>
+      <button type="button" data-vista="liga">Liga</button>
     </nav>
     <div class="der">
       <select id="mes" aria-label="Mes"></select>
@@ -44,7 +45,7 @@
     </div>
   </header>
   <main>
-    <section class="filtros" aria-label="Filtros">
+    <section class="filtros" id="filtros" aria-label="Filtros">
       <div class="fila-buscar">
         <input id="q" type="search" placeholder="Buscar tarea, cliente, domicilio o promotor" aria-label="Buscar tarea, cliente, domicilio o promotor">
         <button type="button" id="abrir-filtros" aria-expanded="false">Filtros</button>
@@ -62,6 +63,12 @@
       <div class="linea"><p id="periodo"></p><button type="button" id="captura" class="sec">Copiar captura</button></div>
       <div class="desliza"><table id="ranking"></table></div>
       <p class="nota" id="nota"></p>
+    </section>
+    <section id="v-liga" hidden>
+      <div id="canales" class="tramos" role="group" aria-label="Canal"></div>
+      <div class="linea"><p id="l-corte"></p><button type="button" id="l-captura" class="sec">Copiar captura</button></div>
+      <div id="l-tablas" class="l-tablas"></div>
+      <p class="nota" id="l-nota"></p>
     </section>
   </main>
 </div>
