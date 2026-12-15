@@ -206,7 +206,8 @@ const Lectura = (() => {
     return { clientes: m, n };
   }
 
-  const sumar = (d, mesa, prom, n, i, env, val) => { const a = ((d[mesa] ||= {})[prom] ||= Array.from({ length: n }, () => [0, 0]))[i]; a[0] += env; a[1] += val; };
+  // Cada variable: [enviadas, validadas, ids de las tareas no válidas (para listarlas en la app)]
+  const sumar = (d, mesa, prom, n, i, env, val, ids) => { const a = ((d[mesa] ||= {})[prom] ||= Array.from({ length: n }, () => [0, 0]))[i]; a[0] += env; a[1] += val; if (ids && ids.length) (a[2] ||= []).push(...ids); };
 
   /** Liga K+T, AS PM y AS BV. filas: las tareas del mes de todas las mesas. → { canal: { mesa: { promotor: [[enviadas, validadas]…] } } } */
   function liga(filas, clientesPI, clientes, R) {
@@ -218,9 +219,10 @@ const Lectura = (() => {
       if (p) (dePI.get(x.poc) || dePI.set(x.poc, []).get(x.poc)).push(x);
       if (!c) continue;
       const i = ix[c].get(normal(x.vari));
-      if (i !== undefined) sumar(d[c], x.sup, x.prom, R[c].v.length, i, 1, x.e === 0 ? 1 : 0);
+      if (i !== undefined) sumar(d[c], x.sup, x.prom, R[c].v.length, i, 1, x.e === 0 ? 1 : 0, x.e === 0 ? null : [x.id]);
       if (i !== undefined || p && codigo(x.det)) { mesas.add(x.sup); mesaDe.set(normal(x.prom), [x.sup, x.prom]); }
     }
+    const grupo = { CZA: new Set([...R.req.A, ...R.req.B, ...R.req.AC]), GAS: new Set(R.req.GAS), AGU: new Set(R.req.AGU) };
     // Adheridos: todos los clientes de la PI, en la mesa y el promotor de su última visita; sin tareas, los del maestro
     for (const [poc, [tier, cza, gas, agu, ac]] of Object.entries(clientesPI)) {
       const l = dePI.get(poc) || [], hechas = new Set(l.filter((x) => x.e === 0).map((x) => codigo(x.det)).filter(Boolean)), punto = {};
@@ -234,7 +236,7 @@ const Lectura = (() => {
         for (const [s, m] of n) if (!mesa || m[0] >= n.get(mesa)[0]) { mesa = s; prom = m[1]; }
       } else { const c = clientes[+poc.slice(6)], m = c && mesaDe.get(normal(c[5])); if (m) [mesa, prom] = m; }
       if (!mesas.has(mesa)) mesa = prom = '';
-      R.pm.v.forEach((v, i) => { if (!Array.isArray(v[2])) sumar(d.pm, mesa, prom, R.pm.v.length, i, 1, punto[v[2]]); });
+      R.pm.v.forEach((v, i) => { if (!Array.isArray(v[2])) sumar(d.pm, mesa, prom, R.pm.v.length, i, 1, punto[v[2]], l.filter((x) => x.e !== 0 && grupo[v[2]].has(codigo(x.det))).map((x) => x.id)); });
     }
     return d;
   }

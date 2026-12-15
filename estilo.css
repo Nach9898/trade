@@ -148,6 +148,7 @@ td.pct{padding:0 14px;font-size:17px;font-weight:700}
 .l-mesa{border:0;background:none;padding:0;font:inherit;color:var(--azul);text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .l-tablas tr.elegida th,.l-tablas tr.elegida td{background:#E3ECF5}.l-tablas tr.elegida .l-mesa{font-weight:700;text-decoration:none}
 .l-vars-caja{max-width:980px;margin-top:20px}.l-vars-caja h2{font-size:17px;margin:0 0 8px}
+.l-inv{border:0;background:none;padding:4px 0;font:inherit;font-weight:700;color:var(--mal);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .l-vars td{text-align:right;white-space:nowrap;padding:0 14px}.l-vars thead th:not(:first-child){text-align:right}
 .g-cuerpo .desliza{margin-top:12px}
 .l-detalle th{white-space:normal}.l-detalle tbody th{padding:6px 14px;font-weight:400}.l-detalle tbody th small{padding:2px 0 0}.l-detalle td{padding:0 14px}
