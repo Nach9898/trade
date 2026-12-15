@@ -167,7 +167,7 @@ const Lectura = (() => {
   }
 
   /** Base → { mes: { desde, hasta, filas, sinMaestro, paquetes: { supervisor: texto JSON } } } */
-  async function base(x, clientes, mesas) {
+  async function base(x, clientes, mesaDe) { // mesaDe(supervisorId, promotor) → mesa
     const meses = {}, vistos = new Set();
     await leer(x, (f) => {
       const [fec, prom, supId, poc, canal, pilar, variable, marca, id, det, comp, val, jus, motivo, visita, foto] = f;
@@ -177,7 +177,7 @@ const Lectura = (() => {
       const mes = iso.slice(0, 7), M = meses[mes] ||= { desde: iso, hasta: iso, filas: 0, faltan: new Set(), p: {} };
       if (iso < M.desde) M.desde = iso; if (iso > M.hasta) M.hasta = iso;
       M.filas++;
-      const sup = mesas[limpio(supId)] || 'SIN SUPERVISOR';
+      const sup = mesaDe(limpio(supId), prom) || 'SIN SUPERVISOR';
       const P = M.p[sup] ||= { d: { prom: [], pil: [], vari: [], det: [], mar: [], can: [], mot: [], cli: [] }, i: {}, t: [] };
       const ix = (k, v, dato) => { const m = P.i[k] ||= new Map(); let n = m.get(v); if (n === undefined) { m.set(v, n = P.d[k].length); P.d[k].push(dato === undefined ? v : dato()); } return n; };
       const dato = (v) => limpio(v) || '(sin dato)', p = limpio(poc);
@@ -252,7 +252,7 @@ const Lectura = (() => {
     return v === 'COMBO NABS' || t.includes('ON|PROMO') && t.includes('NABS') ? 6 : -1;
   }
   /** Plana → { mes, corte, n, d: { on: { mesa: { promotor: … } } } }. Solo Emcala, canal REF. */
-  async function plana(x, mesas, R) {
+  async function plana(x, mesaDe, R) {
     const l = [], meses = {}; let primera = true;
     await lineas(x.archivo, (t) => {
       if (primera) { primera = false; return; }
@@ -261,7 +261,7 @@ const Lectura = (() => {
       if (di !== '181652' || canal !== 'REF' || !/^\d{8}$/.test(dia)) return;
       const i = variableON(normal(vari), normal(tarea)), mes = dia.slice(0, 4) + '-' + dia.slice(4, 6);
       const M = meses[mes] ||= { n: 0, corte: '' }; M.n++; if (dia > M.corte) M.corte = dia;
-      if (i >= 0) l.push([mes, mesas[sup] || 'REF', prom || 'N/A', i, +env || 0, +val || 0]);
+      if (i >= 0) l.push([mes, mesaDe(sup, prom) || 'REF', prom || 'N/A', i, +env || 0, +val || 0]);
     });
     const mes = Object.keys(meses).sort((a, b) => meses[b].n - meses[a].n)[0];
     if (!mes) throw new Error('La plana no tiene tareas de Emcala del canal REF.');

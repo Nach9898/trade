@@ -4,7 +4,9 @@ const SERVIDOR = 'https://script.google.com/macros/s/AKfycbx_rtkCck8LqgkXvkvvI72
 const FOTOS = 'https://beesforcealgotasking.blob.core.windows.net/prod-force-files-ar/';
 const POR_PAGINA = 24, VERDE = 0.85, AMARILLO = 0.70; // mismo semáforo que Trade Emcala
 const ESTADOS = ['Válida', 'Inválida', 'Justificada', 'Visita inválida', 'Sin realizar'];
-const VERSION = '5'; // cambiarla en cada publicación, acá y en index.html: evita que el navegador use archivos viejos
+const VERSION = '6'; // cambiarla en cada publicación, acá y en index.html: evita que el navegador use archivos viejos
+// Mesa: primero la lista de promotores del servidor; si el promotor no está, el Supervisor ID de Bees Vision.
+const mesaDe = (id, prom) => (yo.promotores || {})[normal(prom).replace(/\s+/g, ' ').trim()] || yo.mesas[id] || '';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const normal = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
@@ -477,13 +479,13 @@ async function cargar(archivos) {
         di('Leyendo la PI…'); const m = await Lectura.pi(x); await guardar('subirPi', { mes, pi: JSON.stringify(m.clientes), n: m.n, fecha: dia(a) }, 'la PI');
         rehacer.add(mes); hecho.push(`PI de ${nombreMes(mes)}: ${num(m.n)} clientes.`);
       } else if (x.tipo === 'plana') {
-        di('Leyendo la plana. Puede tardar unos segundos…'); const m = await Lectura.plana(x, yo.mesas, yo.reglas), ya = meses[m.mes]?.liga?.on;
+        di('Leyendo la plana. Puede tardar unos segundos…'); const m = await Lectura.plana(x, mesaDe, yo.reglas), ya = meses[m.mes]?.liga?.on;
         if (!meses[m.mes]) throw new Error(`Primero cargá la base de Bees Vision de ${nombreMes(m.mes)}.`);
         if (ya && ya.corte > m.corte && !confirm(`La plana que está cargada llega al ${corta(ya.corte)} y esta llega al ${corta(m.corte)}. ¿La reemplazo igual?`)) continue;
         await guardar('subirLiga', { mes: m.mes, parte: 'on', corte: m.corte, d: m.d }, 'la plana'); hecho.push(`Plana de ${nombreMes(m.mes)}: ${num(m.n)} tareas de ON, al ${corta(m.corte)}.`);
       } else {
         clientes ||= (await pedir('maestro')).clientes;
-        di('Leyendo la base…'); const ms = await Lectura.base(x, clientes, yo.mesas);
+        di('Leyendo la base…'); const ms = await Lectura.base(x, clientes, mesaDe);
         for (const [k, M] of Object.entries(ms)) {
           const ya = meses[k]; if (ya && ya.hasta > M.hasta && !confirm(`La base de ${nombreMes(k)} que está cargada llega al ${corta(ya.hasta)} y esta llega al ${corta(M.hasta)}. ¿La reemplazo igual?`)) continue;
           di('Guardando ' + nombreMes(k) + '…'); await guardar('subir', { mes: k, desde: M.desde, hasta: M.hasta, filas: M.filas, paquetes: M.paquetes }, 'la base'); mes = k; rehacer.add(k);
