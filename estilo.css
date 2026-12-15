@@ -145,6 +145,10 @@ td.pct{padding:0 14px;font-size:17px;font-weight:700}
 .l-tablas td button{font-size:17px;font-weight:700}
 .l-tablas td button.verde,.verde{color:var(--ok)}.l-tablas td button.amarillo{color:var(--jus)}.l-tablas td button.rojo{color:var(--mal)}
 .l-tablas .vacio{font-size:16px}
+.l-mesa{border:0;background:none;padding:0;font:inherit;color:var(--azul);text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.l-tablas tr.elegida th,.l-tablas tr.elegida td{background:#E3ECF5}.l-tablas tr.elegida .l-mesa{font-weight:700;text-decoration:none}
+.l-vars-caja{max-width:980px;margin-top:20px}.l-vars-caja h2{font-size:17px;margin:0 0 8px}
+.l-vars td{text-align:right;white-space:nowrap;padding:0 14px}.l-vars thead th:not(:first-child){text-align:right}
 .g-cuerpo .desliza{margin-top:12px}
 .l-detalle th{white-space:normal}.l-detalle tbody th{padding:6px 14px;font-weight:400}.l-detalle tbody th small{padding:2px 0 0}.l-detalle td{padding:0 14px}
 .archivos{margin:12px 0 0}.archivos div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--linea)}
@@ -187,6 +191,7 @@ td.pct{padding:0 14px;font-size:17px;font-weight:700}
   .fechas,.quitar{grid-column:1/-1}.fechas input{flex:1;width:auto;min-width:0;height:44px}
   .lista{position:fixed;inset:auto 0 0!important;width:auto;max-width:none;border-radius:12px 12px 0 0;padding-bottom:env(safe-area-inset-bottom)}.lista ul{max-height:50dvh}
   .galeria{grid-template-columns:1fr}
+  .l-vars th,.l-vars td{padding-left:6px!important;padding-right:6px!important;font-size:14px}.l-vars .largo{display:none}.l-vars tbody th{min-width:110px}
   .l-tablas{grid-template-columns:minmax(0,1fr)}.l-tablas tbody th,.l-detalle tbody th{max-width:none}
   #visor[open]{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
   .v-panel{max-height:52dvh}.v-cab{padding-top:6px}

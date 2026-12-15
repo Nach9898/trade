@@ -4,7 +4,7 @@ const SERVIDOR = 'https://script.google.com/macros/s/AKfycbx_rtkCck8LqgkXvkvvI72
 const FOTOS = 'https://beesforcealgotasking.blob.core.windows.net/prod-force-files-ar/';
 const POR_PAGINA = 24, VERDE = 0.85, AMARILLO = 0.70; // mismo semáforo que Trade Emcala
 const ESTADOS = ['Válida', 'Inválida', 'Justificada', 'Visita inválida', 'Sin realizar'];
-const VERSION = '3'; // cambiarla en cada publicación, acá y en index.html: evita que el navegador use archivos viejos
+const VERSION = '4'; // cambiarla en cada publicación, acá y en index.html: evita que el navegador use archivos viejos
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const normal = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
@@ -346,7 +346,7 @@ $('detalle').onclose = () => { $('d-lista').querySelectorAll('img').forEach((i) 
 // ---------- Liga de Ejecución ----------
 // Puntos = suma de (validadas ÷ enviadas × lo que vale cada variable). Una variable sin tareas suma 0. Semáforo de Trade Emcala: 80 y 60.
 const CANALES = ['kt', 'pm', 'bv', 'on'];
-let canal = 'kt';
+let canal = 'kt', mesaSel = ''; // mesaSel: la mesa elegida para filtrar los promotores
 const puntos = (v) => v.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const semLiga = (v) => Math.round(v) >= 80 ? 'verde' : Math.round(v) >= 60 ? 'amarillo' : 'rojo';
 const parteLiga = () => (meses[mes]?.liga || {})[canal === 'on' ? 'on' : 'bv'];
@@ -358,22 +358,30 @@ function tablasLiga() {
   const D = parteLiga()?.d[canal] || {}, orden = (a, b) => b.p - a.p || a.nombre.localeCompare(b.nombre, 'es');
   const mesas = Object.keys(D).filter(Boolean).map((m) => ligaDe(m, '', Object.values(D[m]))).sort(orden);
   if (yo.rol === 'admin' && mesas.length) mesas.unshift(ligaDe('Emcala', '', Object.values(D).flatMap(Object.values)));
-  const proms = Object.keys(D).filter(Boolean).flatMap((m) => Object.keys(D[m]).map((p) => ligaDe(p, m, [D[m][p]]))).sort(orden);
-  return { mesas, proms };
+  const sel = D[mesaSel] ? mesaSel : '', proms = Object.keys(D).filter((m) => m && (!sel || m === sel)).flatMap((m) => Object.keys(D[m]).map((p) => ligaDe(p, m, [D[m][p]]))).sort(orden);
+  return { mesas, proms, sel, total: sel ? mesas.find((a) => a.nombre === sel) : mesas[0] };
 }
 function pintarLiga() {
-  const L = parteLiga(), { mesas, proms } = tablasLiga();
+  const L = parteLiga(), { mesas, proms, sel, total } = tablasLiga();
   $('canales').innerHTML = CANALES.map((c) => `<button type="button" data-canal="${c}" aria-pressed="${c === canal}">${esc(yo.reglas[c].t)}</button>`).join('');
   $('l-corte').innerHTML = `<b>Liga ${esc(yo.reglas[canal].t)}</b>` + (L ? '<br>Datos al ' + corta(L.corte) : '');
   $('l-captura').hidden = !mesas.length;
   const falta = canal === 'on' ? 'la plana de BEES Force' : 'la PI del Programa de Mercado';
-  const tabla = (t, l) => `<div class="desliza"><table><thead><tr><th scope="col">${t}</th><th scope="col">Puntos</th></tr></thead><tbody>${l.map((a) => `<tr class="${a.nombre === 'Emcala' ? 'total' : ''}"><th scope="row">${esc(a.nombre)}${a.mesa && yo.rol === 'admin' ? `<small>${esc(a.mesa)}</small>` : ''}</th><td><button type="button" data-liga="${esc(a.nombre)}" data-mesa="${esc(a.mesa)}" class="${semLiga(a.p)}" aria-label="${esc(a.nombre)}: ${puntos(a.p)} puntos. Ver por variable">${puntos(a.p)}</button></td></tr>`).join('')}</tbody></table></div>`;
+  const tabla = (t, l) => `<div class="desliza"><table><thead><tr><th scope="col">${t}</th><th scope="col">Puntos</th></tr></thead><tbody>${l.map((a) => `<tr class="${a.nombre === 'Emcala' ? 'total' : ''}${t === 'Mesa' && (a.nombre === sel || !sel && a.nombre === 'Emcala') && mesas.length > 1 ? ' elegida' : ''}"><th scope="row">${t === 'Mesa' && mesas.length > 1 ? `<button type="button" class="l-mesa" data-filtro="${a.nombre === 'Emcala' ? '' : esc(a.nombre)}" aria-pressed="${a.nombre === sel}">${esc(a.nombre)}</button>` : esc(a.nombre)}${a.mesa && yo.rol === 'admin' && !sel ? `<small>${esc(a.mesa)}</small>` : ''}</th><td><button type="button" data-liga="${esc(a.nombre)}" data-mesa="${esc(a.mesa)}" class="${semLiga(a.p)}" aria-label="${esc(a.nombre)}: ${puntos(a.p)} puntos. Ver por variable">${puntos(a.p)}</button></td></tr>`).join('')}</tbody></table></div>`;
   $('l-tablas').innerHTML = mesas.length ? tabla('Mesa', mesas) + tabla('Promotor', proms)
     : `<p class="vacio">${!L && meses[mes] && yo.rol === 'admin' ? `Falta cargar ${falta} de ${esc(nombreMes(mes))}. Tocá tu nombre, arriba a la derecha, y después «Cargar datos».` : 'Todavía no hay resultados de este canal.'}</p>`;
-  $('l-nota').textContent = mesas.length ? 'Tocá un puntaje para ver de qué variables sale. Las variables sin tareas suman 0.' : '';
+  $('l-vars').innerHTML = total ? `<h2>Variables · ${esc(total.nombre)}</h2>` + tablaVars(total) : '';
+  $('l-nota').textContent = mesas.length ? (mesas.length > 1 ? 'Tocá el nombre de una mesa para ver solo sus promotores y sus variables. ' : '') + 'Tocá un puntaje para ver de qué variables sale. Las variables sin tareas suman 0.' : '';
 }
 $('canales').onclick = (e) => { const b = e.target.closest('[data-canal]'); if (b) { canal = b.dataset.canal; pintarLiga(); $('canales').querySelector(`[data-canal="${canal}"]`).focus(); } };
+// Una variable por fila: enviadas, validadas, % de validación y los puntos que aporta.
+function tablaVars(a) {
+  const R = yo.reglas[canal].v, n = (x) => x.toLocaleString('es-AR', { maximumFractionDigits: 1 });
+  return `<div class="desliza"><table class="l-detalle l-vars"><thead><tr><th scope="col">Variable</th><th scope="col">Enviadas</th><th scope="col">Validadas</th><th scope="col">%<span class="largo"> de validación</span></th><th scope="col">Puntos</th></tr></thead><tbody>${R.map((r, i) => {
+    const [e, v] = a.v[i]; return `<tr><th scope="row">${esc(r[0])}<small>vale ${r[1]}</small></th>` + (e ? `<td>${n(e)}</td><td>${n(v)}</td><td class="${semLiga(v / e * 100)}"><b>${(v / e * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })} %</b></td><td>${puntos(v / e * r[1])}</td>` : '<td class="cero">0</td><td class="cero">0</td><td class="cero">Sin tareas</td><td class="cero">0</td>') + '</tr>'; }).join('')}</tbody></table></div>${canal === 'pm' ? '<p class="nota">En los adheridos se cuentan clientes de la PI, no tareas: 1 si está negociado y cumplió todo, y medio si cumplió una parte.</p>' : ''}`;
+}
 $('l-tablas').onclick = (e) => {
+  const f = e.target.closest('[data-filtro]'); if (f) { mesaSel = mesaSel === f.dataset.filtro ? '' : f.dataset.filtro; pintarLiga(); $('l-tablas').querySelector(`[data-filtro="${CSS.escape(mesaSel)}"]`)?.focus(); return; }
   const b = e.target.closest('[data-liga]'); if (!b) return;
   const T = tablasLiga(), a = (b.dataset.mesa ? T.proms : T.mesas).find((x) => x.nombre === b.dataset.liga && x.mesa === b.dataset.mesa), R = yo.reglas[canal].v;
   dialogo(a.nombre, `<p>Liga ${esc(yo.reglas[canal].t)}: <b class="${semLiga(a.p)}">${puntos(a.p)} puntos</b></p><div class="desliza"><table class="l-detalle"><thead><tr><th scope="col">Variable</th><th scope="col">Validadas</th><th scope="col">Puntos</th></tr></thead><tbody>${R.map((r, i) => {
@@ -411,8 +419,13 @@ function lienzoDetalle() {
     det.filas.map((x) => [[corta(x.f)], ...(todos ? [[x.prom]] : []), [cliente(x), '', true], [x.dom], [x.det], ...(mot ? [[x.mot]] : []), ...(det.e === '' ? [[ESTADOS[x.e]]] : [])]));
 }
 function lienzoLiga() {
-  const { mesas, proms } = tablasLiga(), f = (a) => [[a.nombre, '', true], [a.mesa], [puntos(a.p), COLOR[semLiga(a.p)], true]];
-  return dibujar('Liga ' + yo.reglas[canal].t, ['Datos al ' + corta(parteLiga().corte) + ' · ' + nombreMes(mes)], [['Mesa y promotor', 260, true], ['Supervisor', 220, true], ['Puntos', 90]], [...mesas.map((a) => { const x = f(a); x[1] = [a.nombre === 'Emcala' ? '' : 'Total de la mesa']; return x; }), ...proms.map(f)]);
+  const { mesas: todas, proms, sel, total } = tablasLiga(), mesas = sel ? todas.filter((a) => a.nombre === sel) : todas, f = (a) => [[a.nombre, '', true], [a.mesa], [puntos(a.p), COLOR[semLiga(a.p)], true]];
+  const a = dibujar('Liga ' + yo.reglas[canal].t + (sel ? ' · ' + sel : ''), ['Datos al ' + corta(parteLiga().corte) + ' · ' + nombreMes(mes)], [['Mesa y promotor', 260, true], ['Supervisor', 220, true], ['Puntos', 90]], [...mesas.map((a) => { const x = f(a); x[1] = [a.nombre === 'Emcala' ? '' : 'Total de la mesa']; return x; }), ...proms.map(f)]);
+  const R = yo.reglas[canal].v, n = (x) => x.toLocaleString('es-AR', { maximumFractionDigits: 1 });
+  const vars = dibujar('Variables · ' + total.nombre, [], [['Variable', 300, true], ['Enviadas', 100], ['Validadas', 100], ['% de validación', 140], ['Puntos', 90]], R.map((r, i) => {
+    const [e, v] = total.v[i]; return [[r[0] + ' (vale ' + r[1] + ')', '', true], [n(e)], [n(v)], e ? [n(v / e * 100) + ' %', COLOR[semLiga(v / e * 100)], true] : ['Sin tareas'], [e ? puntos(v / e * r[1]) : '0']]; }));
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = Math.max(a.width, vars.width); c.height = a.height + vars.height;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(a, 0, 0); g.drawImage(vars, 0, a.height); return c;
 }
 $('l-captura').onclick = () => copiar(lienzoLiga(), 'Liga ' + yo.reglas[canal].t + ' ' + parteLiga().corte);
 $('captura').onclick = () => { if (visibles.length) copiar(lienzoRanking(), 'Ranking de promotores ' + meses[mes].hasta); else avisito('No hay tareas con estos filtros.'); };
